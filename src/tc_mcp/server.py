@@ -57,7 +57,10 @@ def build_server(settings: Settings, transport: httpx2.AsyncBaseTransport | None
         finally:
             await registry.aclose()
 
-    mcp = _Server("trueconnector", instructions=INSTRUCTIONS, lifespan=lifespan)
+    connectors = f"Configured connectors: {', '.join(c.name for c in settings.connectors)}."
+    if len(settings.connectors) > 1:
+        connectors += " Pass `connector` on every tool call: with several connectors there is no default."
+    mcp = _Server("trueconnector", instructions=f"{connectors}\n{INSTRUCTIONS}", lifespan=lifespan)
     logging.getLogger("httpx2").setLevel(logging.WARNING)
     ops.register(mcp)
     catalog.register(mcp)

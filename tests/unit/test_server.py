@@ -104,6 +104,17 @@ async def test_input_schemas_are_listed_as_generated_minus_the_titles():
     assert "title" in listed["publish_dataset"]["properties"]
 
 
+async def test_the_instructions_name_the_connectors_and_say_when_connector_is_needed():
+    one = TWO_CONNECTORS.model_copy(update={"connectors": TWO_CONNECTORS.connectors[:1]})
+    async with mcp.Client(build_server(one)) as client:
+        assert (client.instructions or "").startswith("Configured connectors: a.\n")
+    async with mcp.Client(build_server(TWO_CONNECTORS)) as client:
+        assert (client.instructions or "").startswith(
+            "Configured connectors: a, b. Pass `connector` on every tool call: with several connectors there is no "
+            "default.\n"
+        )
+
+
 async def test_read_only_mode_exposes_only_read_tools():
     async with mcp.Client(build_server(TWO_CONNECTORS)) as client:
         reads = {t.name for t in (await client.list_tools()).tools if t.annotations.read_only_hint}
