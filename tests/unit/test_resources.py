@@ -246,7 +246,7 @@ async def test_descriptions_only_mention_existing_tools():
         texts |= {
             r.uri_template: r.description or "" for r in (await client.list_resource_templates()).resource_templates
         }
-    texts["failed move hint"] = wait.failed_move("a", "urn:uuid:p")
+    texts["failed move hint"] = wait.failed_move("a", "urn:uuid:p", "urn:uuid:g")
 
     unknown = {where: set(SNAKE.findall(text)) - known for where, text in texts.items()}
 

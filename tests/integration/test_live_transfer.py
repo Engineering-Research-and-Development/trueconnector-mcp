@@ -160,9 +160,10 @@ async def test_transfer_resource_reads_the_record(call, mcp_client):
 
 
 @contextlib.asynccontextmanager
-async def published(call, **args):
+async def published(call, constraint=("COUNT", "LTEQ", "5"), **args):
     """A dataset published on b for one test, deleted afterwards with its distribution and data service."""
-    offer = {"action": "USE", "constraint": [{"leftOperand": "COUNT", "operator": "LTEQ", "rightOperand": "5"}]}
+    left, operator, right = constraint
+    offer = {"action": "USE", "constraint": [{"leftOperand": left, "operator": operator, "rightOperand": right}]}
     dataset = await call(
         "publish_dataset", title="mcp transfer", description="test", offers=[offer], connector="b", **args
     )
@@ -216,3 +217,26 @@ async def test_a_failed_data_move_is_reported(call, manual_transfer):
         [event] = failures["items"]
         assert event["details"]["consumerPid"] == pid
         assert "Failed to get stream" in event["details"]["errorMessage"]
+
+
+@pytest.mark.parametrize(
+    "policy",
+    [("DATE_TIME", "GT", "2099-01-01T00:00:00Z"), ("DATE_TIME", "LT", "2020-01-01T00:00:00Z")],
+    ids=["not-yet-valid", "expired"],
+)
+async def test_a_move_the_policy_refuses_points_to_the_agreement(call, source_url, manual_transfer, policy):
+    async with published(call, constraint=policy, external_url=source_url) as dataset:
+        mine, theirs = await transfer_of(call, dataset["@id"], "HttpData-PULL")
+        await call("start_transfer", transfer_process_id=theirs, connector="b")
+        assert (await call("move_transfer_data", transfer_process_id=mine, connector="a"))["accepted"] is True
+
+        waited = await call("wait_for_state", kind="transfer", id=mine, states=["DOWNLOADED"], connector="a")
+
+        assert waited["outcome"] == "failed", waited
+        agreement_id = waited["object"]["agreementId"]
+        assert f'enforce_agreement(agreement_id="{agreement_id}", connector="a")' in waited["hint"]
+        assert (await call("enforce_agreement", agreement_id=agreement_id, connector="a"))["allowed"] is False
+        # The TRANSFER_FAILED query the hint names next finds nothing for a policy denial.
+        pid = waited["object"]["consumerPid"]
+        failed = await call("list_audit_events", event_type=["TRANSFER_FAILED"], consumer_pid=pid, connector="a")
+        assert failed["items"] == []

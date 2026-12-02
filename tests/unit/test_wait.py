@@ -111,11 +111,14 @@ async def test_rejects_unknown_states_and_bad_limits_before_polling(bad):
 
 TID = "urn:uuid:720f3f3a-d5de-43b0-989d-80d42fae8665"
 CONSUMER_PID = "urn:uuid:c0n5"
+AGREEMENT_ID = "urn:uuid:a9r3"
 TRANSFER_PATH = f"/api/v1/transfers/{TID}"
 
 
 def transfer(state="STARTED", downloaded=False, running=False):
-    return {"@id": TID, "consumerPid": CONSUMER_PID, "role": "consumer", "format": "HttpData-PULL", "state": state} | {
+    return {"@id": TID, "consumerPid": CONSUMER_PID, "agreementId": AGREEMENT_ID, "state": state} | {
+        "role": "consumer",
+        "format": "HttpData-PULL",
         "downloaded": downloaded,
         "downloadInProgress": running,
     }
@@ -179,6 +182,8 @@ async def test_wait_detects_failed_move_started_by_this_server():
     assert result.structured_content["outcome"] == "failed"
     hint = result.structured_content["hint"]
     assert "ended without data" in hint
+    # A policy denial leaves no TRANSFER_FAILED event, so the agreement check comes first.
+    assert hint.index(f'enforce_agreement(agreement_id="{AGREEMENT_ID}", connector="a")') < hint.index("list_audit")
     assert f'list_audit_events(event_type=["TRANSFER_FAILED"], consumer_pid="{CONSUMER_PID}", connector="a")' in hint
     assert len(fake.calls("GET", TRANSFER_PATH)) == 2  # failed on the first poll, no waiting
 
