@@ -1,11 +1,11 @@
 from collections.abc import Awaitable
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 from urllib.parse import quote
 
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from tc_mcp.client import AlreadyInState, TCClient
 from tc_mcp.registry import registry
@@ -43,24 +43,20 @@ def page_params(page: int, size: int, **filters: str | None) -> dict[str, Any]:
 
 
 class Constraint(BaseModel):
-    """One ODRL constraint. Values are the ones TrueConnector's catalog model accepts (it.eng.catalog.model)."""
+    """One ODRL constraint."""
 
+    # TrueConnector's catalog accepts more operators than its policy evaluators implement. To update.
     leftOperand: Literal["COUNT", "DATE_TIME"] = Field(description="COUNT: max accesses; DATE_TIME: time limit")
-    operator: Literal[
-        "EQ",
-        "NEQ",
-        "GT",
-        "GTEQ",
-        "LT",
-        "LTEQ",
-        "IS_A",
-        "HAS_PART",
-        "IS_PART_OF",
-        "IS_ALL_OF",
-        "IS_ANY_OF",
-        "IS_NONE_OF",
-    ]
+    operator: Literal["LT", "LTEQ", "GT", "GTEQ"] = Field(
+        description="COUNT: LT or LTEQ. DATE_TIME: LT or LTEQ until, GT or GTEQ from"
+    )
     rightOperand: str = Field(description='e.g. "5" for COUNT, "2030-12-31T23:59:59Z" for DATE_TIME')
+
+    @model_validator(mode="after")
+    def _enforceable(self) -> Self:
+        if self.leftOperand == "COUNT" and self.operator not in ("LT", "LTEQ"):
+            raise ValueError("COUNT takes LT or LTEQ: TrueConnector denies every use under any other operator")
+        return self
 
 
 class Permission(BaseModel):

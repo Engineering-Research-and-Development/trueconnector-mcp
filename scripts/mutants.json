@@ -356,5 +356,8 @@
   {"name": "failed move hint without the consumer pid filter", "file": "src/tc_mcp/tools/wait.py", "old": "consumer_pid=\"{consumer_pid}\", ", "new": ""},
   {"name": "instructions do not name the connectors", "file": "src/tc_mcp/server.py", "old": "instructions=f\"{connectors}\\n{INSTRUCTIONS}\", ", "new": "instructions=INSTRUCTIONS, "},
   {"name": "connector rule sent with one connector", "file": "src/tc_mcp/server.py", "old": "if len(settings.connectors) > 1:", "new": "if True:"},
-  {"name": "connector rule never sent", "file": "src/tc_mcp/server.py", "old": "if len(settings.connectors) > 1:", "new": "if False:"}
+  {"name": "connector rule never sent", "file": "src/tc_mcp/server.py", "old": "if len(settings.connectors) > 1:", "new": "if False:"},
+  {"name": "operators TrueConnector does not enforce accepted", "file": "src/tc_mcp/tools/common.py", "old": "operator: Literal[\"LT\", \"LTEQ\", \"GT\", \"GTEQ\"]", "new": "operator: Literal[\"LT\", \"LTEQ\", \"GT\", \"GTEQ\", \"EQ\"]"},
+  {"name": "COUNT accepts GT and GTEQ", "file": "src/tc_mcp/tools/common.py", "old": "if self.leftOperand == \"COUNT\" and self.operator not in (\"LT\", \"LTEQ\"):", "new": "if False:"},
+  {"name": "DATE_TIME limited to the COUNT operators", "file": "src/tc_mcp/tools/common.py", "old": "if self.leftOperand == \"COUNT\" and self.operator not in (\"LT\", \"LTEQ\"):", "new": "if self.operator not in (\"LT\", \"LTEQ\"):"}
 ]
