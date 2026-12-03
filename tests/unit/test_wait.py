@@ -185,6 +185,8 @@ async def test_wait_detects_failed_move_started_by_this_server():
     # A policy denial leaves no TRANSFER_FAILED event, so the agreement check comes first.
     assert hint.index(f'enforce_agreement(agreement_id="{AGREEMENT_ID}", connector="a")') < hint.index("list_audit")
     assert f'list_audit_events(event_type=["TRANSFER_FAILED"], consumer_pid="{CONSUMER_PID}", connector="a")' in hint
+    # TrueConnector's error for linked data reads like a missing source; models took it for one.
+    assert '"Failed to get stream. HTTP response code: 404" on a PULL' in hint and "EXTERNAL" in hint
     assert len(fake.calls("GET", TRANSFER_PATH)) == 2  # failed on the first poll, no waiting
 
 

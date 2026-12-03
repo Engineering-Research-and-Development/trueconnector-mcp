@@ -362,5 +362,6 @@
   {"name": "DATE_TIME limited to the COUNT operators", "file": "src/tc_mcp/tools/common.py", "old": "if self.leftOperand == \"COUNT\" and self.operator not in (\"LT\", \"LTEQ\"):", "new": "if self.operator not in (\"LT\", \"LTEQ\"):"},
   {"name": "hint names the consumerPid as the agreement", "file": "src/tc_mcp/tools/wait.py", "old": "hint = failed_move(client.connector.name, record[\"consumerPid\"], record[\"agreementId\"])", "new": "hint = failed_move(client.connector.name, record[\"consumerPid\"], record[\"consumerPid\"])"},
   {"name": "hint skips the agreement check", "file": "src/tc_mcp/tools/wait.py", "old": "f'enforce_agreement(agreement_id=\"{agreement_id}\", connector=\"{connector}\"): allowed=false means the '", "new": "f'agreement {agreement_id}: allowed=false means the '"},
+  {"name": "hint does not explain the linked-data 404", "file": "src/tc_mcp/tools/wait.py", "old": "\"Failed to get stream. HTTP response code: 404\" on a '", "new": "an error on a '"},
   {"name": "hint checks the agreement on another connector", "file": "src/tc_mcp/tools/wait.py", "old": "f'enforce_agreement(agreement_id=\"{agreement_id}\", connector=\"{connector}\"): allowed=false means the '", "new": "f'enforce_agreement(agreement_id=\"{agreement_id}\", connector=\"b\"): allowed=false means the '"}
 ]

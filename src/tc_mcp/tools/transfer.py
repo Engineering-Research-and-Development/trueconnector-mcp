@@ -72,9 +72,10 @@ async def get_transfer(ctx: Context, id: str, connector: str | None = None) -> A
     STARTED with both false means either no data move has run yet, or one failed: TrueConnector reports a failed move
     only in the audit log, as a TRANSFER_FAILED event:
     list_audit_events(event_type=["TRANSFER_FAILED"], consumer_pid=<this transfer's consumerPid>). Check it before
-    starting a move. Usual causes: the dataset
-    links its data (EXTERNAL artifact, see get_dataset_artifact), which current TrueConnector builds cannot transfer;
-    the source is unreachable; or the storage endpoint is unreachable from the other connector.
+    starting a move. Its errorMessage "Failed to get stream. HTTP response code: 404" (PULL) or "Error generating
+    pre-signed URL" (PUSH) means the dataset links its data (EXTERNAL artifact, see get_dataset_artifact on the
+    provider's connector), which current TrueConnector builds cannot transfer even when its URL works. Other causes:
+    the source is unreachable, or the storage endpoint is unreachable from the other connector.
     """
     return await registry(ctx).get(connector).request("GET", f"/api/v1/transfers/{seg(id)}")
 

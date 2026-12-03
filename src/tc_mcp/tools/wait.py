@@ -24,10 +24,12 @@ def failed_move(connector: str, consumer_pid: str, agreement_id: str) -> str:
         "agreement's policy refused the download (COUNT used up, DATE_TIME outside its range), and only a new "
         "negotiation gets the data. Otherwise the reason is in "
         f'the audit log: list_audit_events(event_type=["TRANSFER_FAILED"], consumer_pid="{consumer_pid}", '
-        f'connector="{connector}"), in details.errorMessage. Usual causes: the dataset links '
-        "its data (EXTERNAL artifact), which current TrueConnector builds cannot transfer; the source is "
-        "unreachable; or the storage endpoint is unreachable from the other connector. The diagnose_process prompt "
-        "goes through it; move_transfer_data can be retried once the cause is fixed."
+        f'connector="{connector}"), in details.errorMessage. "Failed to get stream. HTTP response code: 404" on a '
+        'PULL, or "Error generating pre-signed URL" on a PUSH, means the dataset links its data (EXTERNAL artifact, '
+        "see get_dataset_artifact on the provider's connector), which current TrueConnector builds cannot transfer "
+        "even when its URL works: publishing it again as a copy fixes it, with a new negotiation. Other causes: the "
+        "source is unreachable, or the storage endpoint is unreachable from the other connector; for those, "
+        "move_transfer_data can be retried once the cause is fixed."
     )
 
 
