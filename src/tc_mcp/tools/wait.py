@@ -17,11 +17,14 @@ KINDS = {
 }
 
 
-def failed_move(connector: str, consumer_pid: str) -> str:
+def failed_move(connector: str, consumer_pid: str, agreement_id: str) -> str:
     return (
-        "The data move ended without data, and TrueConnector reports no error on the transfer. The reason is in "
-        f'the audit log: list_audit_events(event_type=["TRANSFER_FAILED"], connector="{connector}"), the event '
-        f'whose details.consumerPid is "{consumer_pid}", in details.errorMessage. Usual causes: the dataset links '
+        "The data move ended without data, and TrueConnector reports no error on the transfer. First "
+        f'enforce_agreement(agreement_id="{agreement_id}", connector="{connector}"): allowed=false means the '
+        "agreement's policy refused the download (COUNT used up, DATE_TIME outside its range), and only a new "
+        "negotiation gets the data. Otherwise the reason is in "
+        f'the audit log: list_audit_events(event_type=["TRANSFER_FAILED"], consumer_pid="{consumer_pid}", '
+        f'connector="{connector}"), in details.errorMessage. Usual causes: the dataset links '
         "its data (EXTERNAL artifact), which current TrueConnector builds cannot transfer; the source is "
         "unreachable; or the storage endpoint is unreachable from the other connector. The diagnose_process prompt "
         "goes through it; move_transfer_data can be retried once the cause is fixed."
@@ -72,7 +75,7 @@ async def wait_for_state(
         if move == "moving":
             seen_running = True
         elif move == "failed":
-            hint = failed_move(client.connector.name, record["consumerPid"])
+            hint = failed_move(client.connector.name, record["consumerPid"], record["agreementId"])
             return Wait(outcome="failed", state=state, object=record, hint=hint)
         remaining = deadline - anyio.current_time()
         if remaining <= 0:

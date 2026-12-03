@@ -48,11 +48,19 @@ async def list_negotiations(
     size: PageSize = 20,
     connector: str | None = None,
 ) -> Page:
-    """This connector's negotiations, newest first, filtered by exact match."""
+    """This connector's negotiations, newest first, filtered by exact match.
+
+    An agreement is listed by its `@id` only, since its terms are the offer's; get_negotiation returns it in full.
+    To count negotiations (total, by state or role), use get_dashboard(view="negotiations") instead: one call.
+    """
     params = page_params(
         page, size, state=state, role=role, consumer_pid=consumer_pid, provider_pid=provider_pid, assigner=assigner
     )
-    return Page.model_validate(await registry(ctx).get(connector).request("GET", "/api/v1/negotiations", params=params))
+    listed = await registry(ctx).get(connector).request("GET", "/api/v1/negotiations", params=params)
+    for negotiation in listed["items"]:
+        if negotiation.get("agreement"):
+            negotiation["agreement"] = {"@id": negotiation["agreement"]["@id"]}
+    return Page.model_validate(listed)
 
 
 async def get_negotiation(ctx: Context, id: str, connector: str | None = None) -> Any:
@@ -214,21 +222,17 @@ def register_transition(mcp: MCPServer, action: str, role: Role | None, descript
     mcp.add_tool(
         run,
         name=f"{action}_negotiation",
-        description=f"{description} A repeated call returns already_done.\n\n{STATE_MACHINE}",
+        description=f"{description} A repeated call returns already_done.",
         annotations=DESTRUCTIVE if action == "terminate" else REPEATABLE,
     )
 
 
 def register(mcp: MCPServer) -> None:
     for read in (list_negotiations, get_negotiation, find_counterpart_negotiation):
-        mcp.add_tool(
-            read, annotations=READ_ONLY, description=f"{inspect.cleandoc(read.__doc__ or '')}\n\n{STATE_MACHINE}"
-        )
+        mcp.add_tool(read, annotations=READ_ONLY, description=inspect.cleandoc(read.__doc__ or ""))
     for check in (validate_offer, enforce_agreement):
         mcp.add_tool(check, annotations=READ_ONLY)
     for write in (request_contract, send_counteroffer):
-        mcp.add_tool(
-            write, annotations=WRITE, description=f"{inspect.cleandoc(write.__doc__ or '')}\n\n{STATE_MACHINE}"
-        )
+        mcp.add_tool(write, annotations=WRITE, description=inspect.cleandoc(write.__doc__ or ""))
     for action, (role, description) in TRANSITIONS.items():
         register_transition(mcp, action, role, description)

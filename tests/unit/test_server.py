@@ -6,6 +6,7 @@ import httpx2
 import mcp
 import pytest
 from helpers import FIXTURES, TWO_CONNECTORS, FakeConnector, login_response
+from mcp.server.mcpserver import MCPServer
 
 from tc_mcp.config import Settings
 from tc_mcp.server import build_server
@@ -79,6 +80,39 @@ async def test_every_tool_declares_its_effect():
         assert effect[name] == (False, False, True), name
     for name in deletes:
         assert effect[name] == (False, True, True), name
+
+
+def leaves(schema, path=()):
+    """Every (path, value) leaf of a JSON document; an empty object or list counts as a leaf."""
+    if isinstance(schema, dict) and schema:
+        return {leaf for key, value in schema.items() for leaf in leaves(value, (*path, key))}
+    if isinstance(schema, list) and schema:
+        return {leaf for i, value in enumerate(schema) for leaf in leaves(value, (*path, i))}
+    return {(path, json.dumps(schema))}
+
+
+async def test_input_schemas_are_listed_as_generated_minus_the_titles():
+    server = build_server(TWO_CONNECTORS)
+    generated = {t.name: t.input_schema for t in await MCPServer.list_tools(server)}
+    async with mcp.Client(server) as client:
+        listed = {t.name: t.input_schema for t in (await client.list_tools()).tools}
+
+    assert any(path[-1] == "title" for schema in generated.values() for path, _ in leaves(schema))
+    for name, schema in generated.items():
+        assert leaves(listed[name]) == {(p, v) for p, v in leaves(schema) if p[-1] != "title"}, name
+    # An argument called `title` is a property name, not a generated title.
+    assert "title" in listed["publish_dataset"]["properties"]
+
+
+async def test_the_instructions_name_the_connectors_and_say_when_connector_is_needed():
+    one = TWO_CONNECTORS.model_copy(update={"connectors": TWO_CONNECTORS.connectors[:1]})
+    async with mcp.Client(build_server(one)) as client:
+        assert (client.instructions or "").startswith("Configured connectors: a.\n")
+    async with mcp.Client(build_server(TWO_CONNECTORS)) as client:
+        assert (client.instructions or "").startswith(
+            "Configured connectors: a, b. Pass `connector` on every tool call: with several connectors there is no "
+            "default.\n"
+        )
 
 
 async def test_read_only_mode_exposes_only_read_tools():

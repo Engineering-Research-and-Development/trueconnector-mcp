@@ -38,6 +38,33 @@ async def test_invalid_left_operand_is_rejected_before_the_tool_runs():
         assert ran[0][0].model_dump() == {"action": "USE", "constraint": good[0]["constraint"]}
 
 
+async def test_only_operators_trueconnector_enforces_are_accepted():
+    server = MCPServer("t")
+    ran = []
+
+    @server.tool()
+    async def publish(permissions: list[Permission]) -> str:
+        ran.append(permissions)
+        return "sent"
+
+    def offer(left, operator, right):
+        return [{"constraint": [{"leftOperand": left, "operator": operator, "rightOperand": right}]}]
+
+    async with mcp.Client(server) as client:
+        # Published and agreed, but every use would be denied with "Operator not supported".
+        for left, operator, right in (("DATE_TIME", "EQ", "2030-01-01T00:00:00Z"), ("COUNT", "GTEQ", "5")):
+            refused = await client.call_tool("publish", {"permissions": offer(left, operator, right)})
+            assert refused.is_error, (left, operator)
+            assert "operator" in refused.content[0].text, (left, operator)
+        assert "COUNT takes LT or LTEQ" in refused.content[0].text
+        assert ran == []
+
+        for left, operator, right in (("COUNT", "LT", "5"), ("DATE_TIME", "GT", "2026-01-01T00:00:00Z")):
+            accepted = await client.call_tool("publish", {"permissions": offer(left, operator, right)})
+            assert not accepted.is_error, accepted.content
+    assert len(ran) == 2
+
+
 def test_multilingual_text_helpers():
     assert lang("hi") == [{"value": "hi", "language": "en"}]
     assert text(lang("hi")) == "hi"

@@ -51,19 +51,28 @@ async def list_transfers(
     size: PageSize = 20,
     connector: str | None = None,
 ) -> Page:
-    """This connector's transfer processes, filtered by exact match."""
+    """This connector's transfer processes, filtered by exact match.
+
+    Items leave out `dataAddress` (a presigned link to the provider's data, used by the connectors themselves);
+    get_transfer returns the full record.
+    To count transfers (total, by state, role or format), use get_dashboard(view="transfers") instead: one call.
+    """
     params = page_params(
         page, size, state=state, role=role, agreement_id=agreement_id, dataset_id=dataset_id, format=format
     )
-    return Page.model_validate(await registry(ctx).get(connector).request("GET", "/api/v1/transfers", params=params))
+    listed = await registry(ctx).get(connector).request("GET", "/api/v1/transfers", params=params)
+    for transfer in listed["items"]:
+        transfer.pop("dataAddress", None)
+    return Page.model_validate(listed)
 
 
 async def get_transfer(ctx: Context, id: str, connector: str | None = None) -> Any:
     """One transfer process by this connector's `@id`, including `downloaded` and `downloadInProgress`.
 
     STARTED with both false means either no data move has run yet, or one failed: TrueConnector reports a failed move
-    only in the audit log, as a TRANSFER_FAILED event whose details.consumerPid is this transfer's `consumerPid`
-    (list_audit_events(event_type=["TRANSFER_FAILED"])). Check it before starting a move. Usual causes: the dataset
+    only in the audit log, as a TRANSFER_FAILED event:
+    list_audit_events(event_type=["TRANSFER_FAILED"], consumer_pid=<this transfer's consumerPid>). Check it before
+    starting a move. Usual causes: the dataset
     links its data (EXTERNAL artifact, see get_dataset_artifact), which current TrueConnector builds cannot transfer;
     the source is unreachable; or the storage endpoint is unreachable from the other connector.
     """
@@ -198,19 +207,15 @@ def register_transition(mcp: MCPServer, action: str, description: str) -> None:
     mcp.add_tool(
         run,
         name=f"{action}_transfer",
-        description=f"{description} A repeated call returns already_done.\n\n{STATE_MACHINE}",
+        description=f"{description} A repeated call returns already_done.",
         annotations=DESTRUCTIVE if action == "terminate" else REPEATABLE,
     )
 
 
 def register(mcp: MCPServer) -> None:
     for read in (list_transfers, get_transfer, find_transfer_for_agreement, get_transfer_data_url):
-        mcp.add_tool(
-            read, annotations=READ_ONLY, description=f"{inspect.cleandoc(read.__doc__ or '')}\n\n{STATE_MACHINE}"
-        )
+        mcp.add_tool(read, annotations=READ_ONLY, description=inspect.cleandoc(read.__doc__ or ""))
     for write, annotations in ((request_transfer, REPEATABLE), (move_transfer_data, WRITE)):
-        mcp.add_tool(
-            write, annotations=annotations, description=f"{inspect.cleandoc(write.__doc__ or '')}\n\n{STATE_MACHINE}"
-        )
+        mcp.add_tool(write, annotations=annotations, description=inspect.cleandoc(write.__doc__ or ""))
     for action, description in TRANSITIONS.items():
         register_transition(mcp, action, description)
